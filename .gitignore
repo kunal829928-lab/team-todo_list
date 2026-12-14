@@ -1,1 +1,34 @@
 
+# Environment variables
+**/.env
+**/.env.*
+!.env.example
+
+# Python virtual environments
+**/venv/
+**/.venv/
+
+# Python cache
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Node dependencies
+**/node_modules/
+
+# Build files
+**/dist/
+**/build/
+**/.next/
+**/.vercel/
+
+# IDE files
+.vscode/
+.idea/
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
