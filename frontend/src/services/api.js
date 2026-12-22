@@ -14,9 +14,34 @@ export async function apiRequest(path, options = {}) {
     throw new Error(`API request failed (${response.status})`)
   }
 
+  if (response.status === 204) return null
   return response.json()
 }
 
 export function checkApiHealth() {
   return apiRequest('/health')
+}
+
+export function getTasks() {
+  return apiRequest('/tasks')
+}
+
+export function createTask(taskData) {
+  return apiRequest('/tasks', {
+    method: 'POST',
+    body: JSON.stringify(taskData),
+  })
+}
+
+export function updateTask(id, updates) {
+  return apiRequest(`/tasks/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  })
+}
+
+export function deleteTask(id) {
+  return apiRequest(`/tasks/${id}`, {
+    method: 'DELETE',
+  })
 }
