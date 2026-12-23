@@ -1,13 +1,13 @@
 # Team To-Do frontend
 
-React and Vite frontend for the team To-Do List project.
+React and Vite frontend for the **Daymark** team To-Do List project.
 
 ## Frontend structure
 
-- `src/components/` contains reusable navigation, filters, task form, task list, task item, and loading UI.
-- `src/pages/` contains the home page and not-found page.
-- `src/hooks/useTasks.js` owns task state, filtering, and browser storage.
-- `src/services/api.js` provides the shared API request helper and health check.
+- `src/components/` contains reusable navigation, filters, task form (`TaskForm.jsx`), task list (`TaskList.jsx`), task item, and loading UI (`Loading.jsx`).
+- `src/pages/` contains the home page (`Home.jsx`) and not-found page (`NotFound.jsx`).
+- `src/hooks/useTasks.js` manages task state, filtering, search, loading/error states, retry logic, and API-backed CRUD actions.
+- `src/services/api.js` centralizes all FastAPI requests with network and validation error handling.
 - `src/assets/` and `public/` are ready for images and other static files.
 
 ## Run locally
@@ -15,8 +15,20 @@ React and Vite frontend for the team To-Do List project.
 1. Install Node.js (LTS).
 2. In a terminal, open this `frontend` folder.
 3. Run `npm install` once.
-4. Run `npm run dev` and open the local URL printed by Vite.
+4. (Optional) Copy `.env.example` to `.env` and set `VITE_API_BASE_URL` (defaults to `http://localhost:8000` for local development).
+5. Run `npm run dev` and open the local URL printed by Vite (typically `http://localhost:5173`).
 
-## Current data behavior
+## Environment variables
 
-Tasks are stored in this browser's local storage for the frontend prototype. The repository's API document currently provides only the backend base URL and does not define task endpoints, so task data is not connected to the backend yet. `src/services/api.js` includes a health-check helper for the documented `/health` route. Add task CRUD requests after the team agrees on the API contract.
+| Variable | Description | Default |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | Base URL for the FastAPI backend | `http://localhost:8000` |
+
+For production deployments (such as Vercel), set `VITE_API_BASE_URL` in the project's environment variables to the live backend URL.
+
+## Build for production
+
+Run:
+
+```bash
+npm run build
