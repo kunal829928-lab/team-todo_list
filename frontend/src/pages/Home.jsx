@@ -5,13 +5,12 @@ import TaskList from '../components/TaskList.jsx'
 function Home({ taskWorkspace }) {
   const {
     activeView, activeCount, completedCount, tasks, visibleTasks, navigation, search, today, progress,
-    isLoading, isAddTaskOpen, openAddTask, closeAddTask, addTask, toggleTask, deleteTask,
+    isLoading, error, retry, isAddTaskOpen, openAddTask, closeAddTask, addTask, toggleTask, deleteTask,
   } = taskWorkspace
   const viewLabel = navigation.find((item) => item.id === activeView)?.label || 'All tasks'
 
-  function handleAddTask(taskDetails) {
-    addTask(taskDetails)
-    closeAddTask()
+  async function handleAddTask(taskDetails) {
+    await addTask(taskDetails)
   }
 
   return (
@@ -28,12 +27,30 @@ function Home({ taskWorkspace }) {
             <button className="primary-button" onClick={openAddTask}>＋ <span>New task</span></button>
           </div>
 
+          {error && (
+            <div className="error-message" role="alert">
+              <span>{error}</span>
+              <button type="button" className="secondary-button" onClick={retry}>
+                Retry
+              </button>
+            </div>
+          )}
+
           {isAddTaskOpen && <TaskForm onSubmit={handleAddTask} onCancel={closeAddTask} />}
           <div className="task-toolbar"><span>{visibleTasks.length} {visibleTasks.length === 1 ? 'task' : 'tasks'}</span><span className="sort-note">Priority <span aria-hidden="true">↓</span></span></div>
           {isLoading
             ? <Loading />
-            : <TaskList tasks={visibleTasks} today={today} search={search} onToggle={toggleTask} onDelete={deleteTask} onCreateTask={openAddTask} />}
-          <p className="storage-note"><span /> Your tasks are saved in this browser for now.</p>
+            : (!error || tasks.length > 0) && (
+                <TaskList
+                  tasks={visibleTasks}
+                  today={today}
+                  search={search}
+                  onToggle={toggleTask}
+                  onDelete={deleteTask}
+                  onCreateTask={openAddTask}
+                />
+              )}
+          <p className="storage-note"><span /> Your tasks are synced with your workspace.</p>
         </section>
         <footer className="page-footer">Clear the list. Clear the mind. <span>✦</span></footer>
       </div>

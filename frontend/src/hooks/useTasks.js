@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getTasks,
   createTask,
   updateTask,
   deleteTask as removeTask,
-} from '../services/api.js' // <-- change to '../api/task.jsx' if that's your filename
+} from '../services/api.js'
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 }
 
@@ -24,23 +24,23 @@ export function useTasks() {
   const [error, setError] = useState(null)
   const today = localDateString(new Date())
 
+  const loadTasks = useCallback(async () => {
+    try {
+      setIsLoading(true)
+      setError(null)
+      const data = await getTasks()
+      setTasks(Array.isArray(data) ? data : [])
+    } catch (err) {
+      setError(err.message || 'Could not load tasks from backend.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
   // Load tasks from FastAPI backend when the app opens
   useEffect(() => {
-    async function loadTasks() {
-      try {
-        setIsLoading(true)
-        setError(null)
-        const data = await getTasks()
-        setTasks(Array.isArray(data) ? data : [])
-      } catch (err) {
-        setError(err.message || 'Could not load tasks from backend.')
-      } finally {
-        setIsLoading(false)
-      }
-    }
-
     loadTasks()
-  }, [])
+  }, [loadTasks])
 
   const completedCount = tasks.filter((task) => task.completed).length
   const activeCount = tasks.length - completedCount
@@ -71,7 +71,9 @@ export function useTasks() {
 
   async function addTask(taskDetails) {
     const cleanTitle = taskDetails.title.trim()
-    if (!cleanTitle) return
+    if (!cleanTitle) {
+      throw new Error('Please enter a task title.')
+    }
 
     try {
       setError(null)
@@ -84,8 +86,11 @@ export function useTasks() {
       })
       setTasks((prev) => [created, ...prev])
       setIsAddTaskOpen(false)
+      return created
     } catch (err) {
-      setError(err.message || 'Could not add task.')
+      const message = err.message || 'Could not add task.'
+      setError(message)
+      throw err
     }
   }
 
@@ -136,6 +141,7 @@ export function useTasks() {
     progress,
     isLoading,
     error,
+    retry: loadTasks,
     isAddTaskOpen,
     openAddTask,
     closeAddTask,
