@@ -1,6 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  getTasks,
+  createTask,
+  updateTask,
+  deleteTask as removeTask,
+} from '../services/api.js'
 
-const STORAGE_KEY = 'team-todo-tasks'
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 }
 
 export function localDateString(date) {
@@ -10,43 +15,32 @@ export function localDateString(date) {
   return `${year}-${month}-${day}`
 }
 
-function dateOffset(days) {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  return localDateString(date)
-}
-
-const EXAMPLE_TASKS = [
-  { id: 'sample-1', title: 'Agree on the first project scope', priority: 'high', dueDate: dateOffset(0), completed: false, category: 'Planning' },
-  { id: 'sample-2', title: 'Sketch the dashboard wireframe', priority: 'medium', dueDate: dateOffset(1), completed: false, category: 'Design' },
-  { id: 'sample-3', title: 'Review the API notes with the team', priority: 'low', dueDate: dateOffset(2), completed: false, category: 'Team' },
-  { id: 'sample-4', title: 'Set up the repository structure', priority: 'medium', dueDate: dateOffset(-1), completed: true, category: 'Development' },
-]
-
-function loadTasks() {
-  try {
-    const savedTasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
-    return Array.isArray(savedTasks) ? savedTasks : EXAMPLE_TASKS
-  } catch {
-    return EXAMPLE_TASKS
-  }
-}
-
-function saveTasks(tasks) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks))
-  } catch {
-    // The app can still work for this session if browser storage is unavailable.
-  }
-}
-
 export function useTasks() {
-  const [tasks, setTasks] = useState(loadTasks)
+  const [tasks, setTasks] = useState([])
   const [activeView, setActiveView] = useState('all')
   const [search, setSearch] = useState('')
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false)
-  const isLoading = false
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
   const today = localDateString(new Date())
+
+  const loadTasks = useCallback(async () => {
+    try {
+      setIsLoading(true)
+      setError(null)
+      const data = await getTasks()
+      setTasks(Array.isArray(data) ? data : [])
+    } catch (err) {
+      setError(err.message || 'Could not load tasks from backend.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  // Load tasks from FastAPI backend when the app opens
+  useEffect(() => {
+    loadTasks()
+  }, [loadTasks])
 
   const completedCount = tasks.filter((task) => task.completed).length
   const activeCount = tasks.length - completedCount
@@ -71,37 +65,58 @@ export function useTasks() {
       return matchesView && matchesSearch
     })
     .sort((first, second) => Number(first.completed) - Number(second.completed)
-      || PRIORITY_ORDER[first.priority] - PRIORITY_ORDER[second.priority]
+      || (PRIORITY_ORDER[first.priority] ?? 1) - (PRIORITY_ORDER[second.priority] ?? 1)
       || (first.dueDate || '9999-99-99').localeCompare(second.dueDate || '9999-99-99')),
   [tasks, activeView, search, today])
 
-  function addTask(taskDetails) {
+  async function addTask(taskDetails) {
     const cleanTitle = taskDetails.title.trim()
-    if (!cleanTitle) return
+    if (!cleanTitle) {
+      throw new Error('Please enter a task title.')
+    }
 
-    const nextTasks = [{
-      id: crypto.randomUUID(),
-      title: cleanTitle,
-      priority: taskDetails.priority,
-      dueDate: taskDetails.dueDate,
-      completed: false,
-      category: taskDetails.category.trim() || 'Team',
-    }, ...tasks]
-    setTasks(nextTasks)
-    saveTasks(nextTasks)
-    setIsAddTaskOpen(false)
+    try {
+      setError(null)
+      const created = await createTask({
+        title: cleanTitle,
+        priority: taskDetails.priority || 'medium',
+        dueDate: taskDetails.dueDate || '',
+        completed: false,
+        category: taskDetails.category?.trim() || 'Team',
+      })
+      setTasks((prev) => [created, ...prev])
+      setIsAddTaskOpen(false)
+      return created
+    } catch (err) {
+      const message = err.message || 'Could not add task.'
+      setError(message)
+      throw err
+    }
   }
 
-  function toggleTask(taskId) {
-    const nextTasks = tasks.map((task) => task.id === taskId ? { ...task, completed: !task.completed } : task)
-    setTasks(nextTasks)
-    saveTasks(nextTasks)
+  async function toggleTask(taskId) {
+    const target = tasks.find((task) => task.id === taskId)
+    if (!target) return
+
+    try {
+      setError(null)
+      const updated = await updateTask(taskId, { completed: !target.completed })
+      setTasks((prev) =>
+        prev.map((task) => (task.id === taskId ? { ...task, ...updated } : task))
+      )
+    } catch (err) {
+      setError(err.message || 'Could not update task.')
+    }
   }
 
-  function deleteTask(taskId) {
-    const nextTasks = tasks.filter((task) => task.id !== taskId)
-    setTasks(nextTasks)
-    saveTasks(nextTasks)
+  async function deleteTask(taskId) {
+    try {
+      setError(null)
+      await removeTask(taskId)
+      setTasks((prev) => prev.filter((task) => task.id !== taskId))
+    } catch (err) {
+      setError(err.message || 'Could not delete task.')
+    }
   }
 
   function openAddTask() {
@@ -125,6 +140,8 @@ export function useTasks() {
     today,
     progress,
     isLoading,
+    error,
+    retry: loadTasks,
     isAddTaskOpen,
     openAddTask,
     closeAddTask,
